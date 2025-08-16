@@ -1,0 +1,1107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Make Your Prediction</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/leaflet.css" />
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+            color: white;
+            padding: 25px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            margin: 0 0 10px 0;
+            font-size: 32px;
+            font-weight: bold;
+        }
+        
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 10000;
+            color: white;
+            font-size: 18px;
+        }
+        
+        .loading-content {
+            text-align: center;
+            background: #2c3e50;
+            padding: 30px;
+            border-radius: 10px;
+        }
+        
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .controls {
+            padding: 20px;
+            background: #f8f9fa;
+            border-bottom: 2px solid #dee2e6;
+        }
+        
+        .control-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        
+        .navigation {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        
+        .nav-btn {
+            padding: 8px 16px;
+            border: 2px solid #007bff;
+            background: white;
+            color: #007bff;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+        
+        .nav-btn:hover {
+            background: #007bff;
+            color: white;
+        }
+        
+        .nav-btn:disabled {
+            background: #e9ecef;
+            color: #6c757d;
+            border-color: #dee2e6;
+            cursor: not-allowed;
+        }
+        
+        .download-section {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .download-btn {
+            padding: 8px 16px;
+            border: 2px solid #28a745;
+            background: white;
+            color: #28a745;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+        
+        .download-btn:hover {
+            background: #28a745;
+            color: white;
+        }
+        
+        .input-mode {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .mode-btn {
+            padding: 8px 16px;
+            border: 2px solid #17a2b8;
+            background: white;
+            color: #17a2b8;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+        
+        .mode-btn.active {
+            background: #17a2b8;
+            color: white;
+        }
+        
+        .level-indicator {
+            font-size: 16px;
+            font-weight: bold;
+            color: #495057;
+        }
+        
+        .breadcrumb {
+            background: #e9ecef;
+            padding: 10px 15px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            font-size: 14px;
+            color: #495057;
+        }
+        
+        .content {
+            display: flex;
+            height: 700px;
+        }
+        
+        .map-container {
+            flex: 1.5;
+            position: relative;
+        }
+        
+        #map {
+            height: 100%;
+            width: 100%;
+        }
+        
+        .input-container {
+            flex: 1;
+            padding: 20px;
+            background: #f8f9fa;
+            border-left: 2px solid #dee2e6;
+            overflow-y: auto;
+        }
+        
+        .constituency-input-section {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        .constituency-header {
+            font-size: 18px;
+            font-weight: bold;
+            color: #2c3e50;
+            margin-bottom: 15px;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 8px;
+        }
+        
+        .constituency-info {
+            background: #e8f4fd;
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            font-size: 14px;
+        }
+        
+        .party-input-group {
+            margin-bottom: 15px;
+        }
+        
+        .party-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+        
+        .party-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+            margin-right: 10px;
+        }
+        
+        .input-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        
+        .input-field {
+            flex: 1;
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+        .input-label {
+            min-width: 80px;
+            font-size: 12px;
+            color: #666;
+        }
+        
+        .calculated-votes {
+            margin-top: 5px;
+            font-size: 12px;
+            color: #666;
+            font-style: italic;
+        }
+        
+        .summary-section {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        .section-title {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: #2c3e50;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 5px;
+        }
+        
+        .summary-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            margin-bottom: 15px;
+        }
+        
+        .summary-table th,
+        .summary-table td {
+            padding: 12px 8px;
+            text-align: center;
+            border-bottom: 1px solid #dee2e6;
+            font-size: 13px;
+        }
+        
+        .summary-table th {
+            background-color: #343a40;
+            color: white;
+            font-weight: bold;
+        }
+        
+        .summary-table tr:hover {
+            background-color: #f8f9fa;
+        }
+        
+        .total-row {
+            font-weight: bold;
+            background-color: #e9ecef !important;
+        }
+        
+        .progress-indicator {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            border-radius: 6px;
+            padding: 10px;
+            margin-bottom: 15px;
+            font-size: 14px;
+            color: #856404;
+        }
+        
+        .no-selection {
+            text-align: center;
+            color: #6c757d;
+            font-style: italic;
+            margin-top: 50px;
+        }
+        
+        .instructions {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            border-radius: 6px;
+            padding: 15px;
+            font-size: 12px;
+            color: #155724;
+            line-height: 1.4;
+            margin-top: 15px;
+        }
+        
+        .reset-btn {
+            background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            width: 100%;
+            margin-top: 15px;
+        }
+        
+        .reset-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+        
+        .error-message {
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 6px;
+            margin: 20px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div id="loadingOverlay" class="loading-overlay">
+        <div class="loading-content">
+            <div class="spinner"></div>
+            <div>Loading GeoJSON data...</div>
+            <div style="font-size: 14px; margin-top: 10px; opacity: 0.8;">Please wait while we fetch the constituency data</div>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="header">
+            <h1>🗳️ Make Your Prediction</h1>
+            <p>Electoral Forecasting System - Navigate and predict constituency outcomes</p>
+        </div>
+        
+        <div class="controls">
+            <div class="control-row">
+                <div class="navigation">
+                    <button class="nav-btn" id="backBtn" onclick="navigateBack()" disabled>← Back</button>
+                    <span class="level-indicator" id="levelIndicator">Viewing: Divisions</span>
+                </div>
+                
+                <div class="input-mode">
+                    <button class="mode-btn active" data-mode="percentage" onclick="setInputMode('percentage')">% Input</button>
+                    <button class="mode-btn" data-mode="count" onclick="setInputMode('count')">Vote Count</button>
+                </div>
+                
+                <div class="download-section">
+                    <button class="download-btn" onclick="downloadMap()">📸 Download Map</button>
+                    <button class="download-btn" onclick="downloadCSV()">📊 Download CSV</button>
+                </div>
+            </div>
+            
+            <div class="breadcrumb" id="breadcrumb">
+                <strong>Current Path:</strong> Bangladesh → Loading data...
+            </div>
+        </div>
+        
+        <div class="content">
+            <div class="map-container">
+                <div id="map"></div>
+            </div>
+            
+            <div class="input-container">
+                <div class="progress-indicator">
+                    <strong>Progress:</strong> <span id="completedConstituencies">0</span> of <span id="totalConstituencies">0</span> constituencies completed
+                </div>
+                
+                <div id="constituencyInputSection" style="display: none;">
+                    <div class="constituency-input-section">
+                        <div class="constituency-header" id="constituencyName">Select a Constituency</div>
+                        
+                        <div class="constituency-info" id="constituencyInfo">
+                            Click on a constituency to start entering voter predictions
+                        </div>
+                        
+                        <div class="party-input-group">
+                            <div class="party-header">
+                                <div class="party-color" style="background-color: #007bff;"></div>
+                                BNP (Bangladesh Nationalist Party)
+                            </div>
+                            <div class="input-row">
+                                <span class="input-label" id="bnpLabel">Percentage:</span>
+                                <input type="number" class="input-field" id="bnpInput" placeholder="0" min="0" max="100" onchange="updateConstituencyData()">
+                                <span style="font-size: 12px;">%</span>
+                            </div>
+                            <div class="calculated-votes" id="bnpVotes">Votes: 0</div>
+                        </div>
+                        
+                        <div class="party-input-group">
+                            <div class="party-header">
+                                <div class="party-color" style="background-color: #28a745;"></div>
+                                Jamaat-e-Islami
+                            </div>
+                            <div class="input-row">
+                                <span class="input-label" id="jamaatLabel">Percentage:</span>
+                                <input type="number" class="input-field" id="jamaatInput" placeholder="0" min="0" max="100" onchange="updateConstituencyData()">
+                                <span style="font-size: 12px;">%</span>
+                            </div>
+                            <div class="calculated-votes" id="jamaatVotes">Votes: 0</div>
+                        </div>
+                        
+                        <div class="party-input-group">
+                            <div class="party-header">
+                                <div class="party-color" style="background-color: #dc3545;"></div>
+                                NCP (National Congress Party)
+                            </div>
+                            <div class="input-row">
+                                <span class="input-label" id="ncpLabel">Percentage:</span>
+                                <input type="number" class="input-field" id="ncpInput" placeholder="0" min="0" max="100" onchange="updateConstituencyData()">
+                                <span style="font-size: 12px;">%</span>
+                            </div>
+                            <div class="calculated-votes" id="ncpVotes">Votes: 0</div>
+                        </div>
+                        
+                        <div class="party-input-group">
+                            <div class="party-header">
+                                <div class="party-color" style="background-color: #ffc107;"></div>
+                                Islamic Party
+                            </div>
+                            <div class="input-row">
+                                <span class="input-label" id="islamicLabel">Percentage:</span>
+                                <input type="number" class="input-field" id="islamicInput" placeholder="0" min="0" max="100" onchange="updateConstituencyData()">
+                                <span style="font-size: 12px;">%</span>
+                            </div>
+                            <div class="calculated-votes" id="islamicVotes">Votes: 0</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="noSelection" class="no-selection">
+                    <h3>📍 Select a Constituency</h3>
+                    <p>Navigate: Division → District → Constituency<br>Then enter voter predictions for each party.</p>
+                </div>
+                
+                <div class="summary-section">
+                    <div class="section-title">📊 National Summary</div>
+                    <table class="summary-table">
+                        <thead>
+                            <tr>
+                                <th>Party</th>
+                                <th>Seats</th>
+                                <th>Total Votes</th>
+                                <th>Vote %</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><div class="party-color" style="background-color: #007bff; display: inline-block; width: 15px; height: 15px; margin-right: 5px;"></div>BNP</td>
+                                <td id="totalSeatsBNP">0</td>
+                                <td id="totalVotesBNP">0</td>
+                                <td id="totalPercentBNP">0%</td>
+                            </tr>
+                            <tr>
+                                <td><div class="party-color" style="background-color: #28a745; display: inline-block; width: 15px; height: 15px; margin-right: 5px;"></div>Jamaat</td>
+                                <td id="totalSeatsJamaat">0</td>
+                                <td id="totalVotesJamaat">0</td>
+                                <td id="totalPercentJamaat">0%</td>
+                            </tr>
+                            <tr>
+                                <td><div class="party-color" style="background-color: #dc3545; display: inline-block; width: 15px; height: 15px; margin-right: 5px;"></div>NCP</td>
+                                <td id="totalSeatsNCP">0</td>
+                                <td id="totalVotesNCP">0</td>
+                                <td id="totalPercentNCP">0%</td>
+                            </tr>
+                            <tr>
+                                <td><div class="party-color" style="background-color: #ffc107; display: inline-block; width: 15px; height: 15px; margin-right: 5px;"></div>Islamic</td>
+                                <td id="totalSeatsIslamic">0</td>
+                                <td id="totalVotesIslamic">0</td>
+                                <td id="totalPercentIslamic">0%</td>
+                            </tr>
+                            <tr class="total-row">
+                                <td><strong>Total</strong></td>
+                                <td id="grandTotalSeats"><strong>0</strong></td>
+                                <td id="grandTotalVotes"><strong>0</strong></td>
+                                <td><strong>100%</strong></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    
+                    <button class="reset-btn" onclick="resetAllData()">🔄 Reset All Data</button>
+                    
+                    <div class="instructions">
+                        <strong>How to Use:</strong><br>
+                        • Navigate: Division → District → Constituency<br>
+                        • Enter vote predictions for each party<br>
+                        • Switch between percentage and count input<br>
+                        • Download colored maps or CSV summaries<br>
+                        • Complete all constituencies for full prediction
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/leaflet.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script>
+        // Global variables
+        let map;
+        let currentLevel = 'division';
+        let currentParent = null;
+        let selectedConstituency = null;
+        let inputMode = 'percentage';
+        let polygonLayers = {};
+        let navigationStack = [];
+        let bangladeshData = null; // Will be loaded from GeoJSON file
+        
+        // Store constituency voting data
+        let constituencyData = {};
+        
+        const partyColors = {
+            'BNP': '#007bff',
+            'Jamaat': '#28a745',
+            'NCP': '#dc3545',
+            'Islamic': '#ffc107'
+        };
+
+        // Generate random total voters between 400,000 and 500,000
+        function getRandomVoters() {
+            return Math.floor(Math.random() * (500000 - 400000 + 1)) + 400000;
+        }
+
+        // Load GeoJSON data from file
+        async function loadGeoJSONData() {
+            try {
+                const response = await fetch('./const.geojson');
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                const data = await response.json();
+                
+                // Add random total_voters to constituency features
+                data.features.forEach(feature => {
+                    if (feature.properties.type === 'constituency') {
+                        feature.properties.total_voters = getRandomVoters();
+                    }
+                });
+                
+                return data;
+            } catch (error) {
+                console.error('Error loading GeoJSON:', error);
+                throw error;
+            }
+        }
+
+        // Initialize map
+        function initMap() {
+            map = L.map('map').setView([24.0, 90.5], 7);
+            
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(map);
+        }
+
+        // Load polygons for current level
+        function loadLevel(level, parent) {
+            // Clear existing layers
+            Object.values(polygonLayers).forEach(info => {
+                map.removeLayer(info.layer);
+            });
+            polygonLayers = {};
+
+            currentLevel = level;
+            currentParent = parent;
+            
+            // Filter features for current level
+            const features = bangladeshData.features.filter(feature => {
+                return feature.properties.type === level && 
+                       (parent === null || feature.properties.parent === parent);
+            });
+
+            // Add polygons to map
+            features.forEach((feature) => {
+                const layer = L.geoJSON(feature, {
+                    style: getPolygonStyle(feature)
+                }).addTo(map);
+
+                layer.on('click', function(e) {
+                    if (feature.properties.type === 'division') {
+                        drillDownToDistricts(feature);
+                    } else if (feature.properties.type === 'district') {
+                        drillDownToConstituencies(feature);
+                    } else if (feature.properties.type === 'constituency') {
+                        selectConstituency(feature);
+                    }
+                });
+
+                // Popup content
+                let popupContent = `<strong>${feature.properties.name}</strong><br>`;
+                if (feature.properties.type === 'division') {
+                    popupContent += `<em>Click to view districts</em>`;
+                } else if (feature.properties.type === 'district') {
+                    popupContent += `<em>Click to view constituencies</em>`;
+                } else {
+                    popupContent += `Total Voters: ${feature.properties.total_voters.toLocaleString()}<br>
+                                   <em>Click to enter predictions</em>`;
+                }
+
+                layer.bindPopup(popupContent);
+
+                polygonLayers[feature.properties.id] = {
+                    layer: layer,
+                    feature: feature
+                };
+            });
+
+            updateLevelIndicator();
+            updateBreadcrumb();
+            fitMapToFeatures(features);
+        }
+
+        // Get polygon style
+        function getPolygonStyle(feature) {
+            let fillColor = '#95a5a6';
+            let fillOpacity = 0.6;
+            
+            if (feature.properties.type === 'constituency') {
+                const data = constituencyData[feature.properties.id];
+                if (data && data.completed) {
+                    const winningParty = getWinningParty(data);
+                    fillColor = partyColors[winningParty] || '#95a5a6';
+                    fillOpacity = 0.8;
+                }
+                
+                if (selectedConstituency === feature.properties.id) {
+                    fillOpacity = 0.9;
+                }
+            }
+
+            return {
+                fillColor: fillColor,
+                weight: 2,
+                opacity: 1,
+                color: '#2c3e50',
+                fillOpacity: fillOpacity
+            };
+        }
+
+        // Get winning party for a constituency
+        function getWinningParty(data) {
+            const votes = {
+                'BNP': data.bnpVotes || 0,
+                'Jamaat': data.jamaatVotes || 0,
+                'NCP': data.ncpVotes || 0,
+                'Islamic': data.islamicVotes || 0
+            };
+            
+            return Object.keys(votes).reduce((a, b) => votes[a] > votes[b] ? a : b);
+        }
+
+        // Navigation functions
+        function drillDownToDistricts(divisionFeature) {
+            navigationStack.push({
+                level: currentLevel,
+                parent: currentParent,
+                bounds: map.getBounds()
+            });
+            loadLevel('district', divisionFeature.properties.id);
+        }
+
+        function drillDownToConstituencies(districtFeature) {
+            navigationStack.push({
+                level: currentLevel,
+                parent: currentParent,
+                bounds: map.getBounds()
+            });
+            loadLevel('constituency', districtFeature.properties.id);
+        }
+
+        function navigateBack() {
+            if (navigationStack.length > 0) {
+                const previous = navigationStack.pop();
+                selectedConstituency = null;
+                document.getElementById('constituencyInputSection').style.display = 'none';
+                document.getElementById('noSelection').style.display = 'block';
+                loadLevel(previous.level, previous.parent);
+                map.fitBounds(previous.bounds);
+            }
+        }
+
+        // Select constituency for input
+        function selectConstituency(constituencyFeature) {
+            selectedConstituency = constituencyFeature.properties.id;
+            
+            // Update map styles
+            Object.values(polygonLayers).forEach(info => {
+                info.layer.setStyle(getPolygonStyle(info.feature));
+            });
+            
+            // Show constituency input section
+            document.getElementById('constituencyInputSection').style.display = 'block';
+            document.getElementById('noSelection').style.display = 'none';
+            
+            // Update constituency info
+            document.getElementById('constituencyName').textContent = constituencyFeature.properties.name;
+            document.getElementById('constituencyInfo').innerHTML = `
+                <strong>Total Voters:</strong> ${constituencyFeature.properties.total_voters.toLocaleString()}<br>
+                <strong>Input Mode:</strong> ${inputMode === 'percentage' ? 'Percentage' : 'Vote Count'}
+            `;
+            
+            // Load existing data
+            loadConstituencyInputData(constituencyFeature.properties.id);
+            updateConstituencyData();
+        }
+
+        // Load existing constituency data into inputs
+        function loadConstituencyInputData(constituencyId) {
+            const data = constituencyData[constituencyId] || {};
+            
+            if (inputMode === 'percentage') {
+                document.getElementById('bnpInput').value = data.bnpPercent || '';
+                document.getElementById('jamaatInput').value = data.jamaatPercent || '';
+                document.getElementById('ncpInput').value = data.ncpPercent || '';
+                document.getElementById('islamicInput').value = data.islamicPercent || '';
+            } else {
+                document.getElementById('bnpInput').value = data.bnpVotes || '';
+                document.getElementById('jamaatInput').value = data.jamaatVotes || '';
+                document.getElementById('ncpInput').value = data.ncpVotes || '';
+                document.getElementById('islamicInput').value = data.islamicVotes || '';
+            }
+        }
+
+        // Update constituency data based on inputs
+        function updateConstituencyData() {
+            if (!selectedConstituency) return;
+            
+            const constituency = bangladeshData.features.find(f => f.properties.id === selectedConstituency);
+            if (!constituency) return;
+            
+            const totalVoters = constituency.properties.total_voters;
+            
+            if (!constituencyData[selectedConstituency]) {
+                constituencyData[selectedConstituency] = {};
+            }
+            
+            const data = constituencyData[selectedConstituency];
+            
+            if (inputMode === 'percentage') {
+                const bnpPercent = parseFloat(document.getElementById('bnpInput').value) || 0;
+                const jamaatPercent = parseFloat(document.getElementById('jamaatInput').value) || 0;
+                const ncpPercent = parseFloat(document.getElementById('ncpInput').value) || 0;
+                const islamicPercent = parseFloat(document.getElementById('islamicInput').value) || 0;
+                
+                data.bnpPercent = bnpPercent;
+                data.jamaatPercent = jamaatPercent;
+                data.ncpPercent = ncpPercent;
+                data.islamicPercent = islamicPercent;
+                
+                data.bnpVotes = Math.round(totalVoters * bnpPercent / 100);
+                data.jamaatVotes = Math.round(totalVoters * jamaatPercent / 100);
+                data.ncpVotes = Math.round(totalVoters * ncpPercent / 100);
+                data.islamicVotes = Math.round(totalVoters * islamicPercent / 100);
+                
+                document.getElementById('bnpVotes').textContent = `Votes: ${data.bnpVotes.toLocaleString()}`;
+                document.getElementById('jamaatVotes').textContent = `Votes: ${data.jamaatVotes.toLocaleString()}`;
+                document.getElementById('ncpVotes').textContent = `Votes: ${data.ncpVotes.toLocaleString()}`;
+                document.getElementById('islamicVotes').textContent = `Votes: ${data.islamicVotes.toLocaleString()}`;
+            } else {
+                const bnpVotes = parseInt(document.getElementById('bnpInput').value) || 0;
+                const jamaatVotes = parseInt(document.getElementById('jamaatInput').value) || 0;
+                const ncpVotes = parseInt(document.getElementById('ncpInput').value) || 0;
+                const islamicVotes = parseInt(document.getElementById('islamicInput').value) || 0;
+                
+                data.bnpVotes = bnpVotes;
+                data.jamaatVotes = jamaatVotes;
+                data.ncpVotes = ncpVotes;
+                data.islamicVotes = islamicVotes;
+                
+                data.bnpPercent = totalVoters > 0 ? (bnpVotes / totalVoters * 100).toFixed(2) : 0;
+                data.jamaatPercent = totalVoters > 0 ? (jamaatVotes / totalVoters * 100).toFixed(2) : 0;
+                data.ncpPercent = totalVoters > 0 ? (ncpVotes / totalVoters * 100).toFixed(2) : 0;
+                data.islamicPercent = totalVoters > 0 ? (islamicVotes / totalVoters * 100).toFixed(2) : 0;
+                
+                document.getElementById('bnpVotes').textContent = `Percentage: ${data.bnpPercent}%`;
+                document.getElementById('jamaatVotes').textContent = `Percentage: ${data.jamaatPercent}%`;
+                document.getElementById('ncpVotes').textContent = `Percentage: ${data.ncpPercent}%`;
+                document.getElementById('islamicVotes').textContent = `Percentage: ${data.islamicPercent}%`;
+            }
+            
+            // Check if constituency is completed
+            data.completed = data.bnpVotes > 0 || data.jamaatVotes > 0 || data.ncpVotes > 0 || data.islamicVotes > 0;
+            
+            // Update map colors
+            if (polygonLayers[selectedConstituency]) {
+                polygonLayers[selectedConstituency].layer.setStyle(getPolygonStyle(constituency));
+            }
+            
+            updateNationalSummary();
+            updateProgressIndicator();
+        }
+
+        // Set input mode
+        function setInputMode(mode) {
+            inputMode = mode;
+            
+            // Update button states
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                btn.classList.remove('active');
+                if (btn.dataset.mode === mode) {
+                    btn.classList.add('active');
+                }
+            });
+            
+            // Update input labels
+            const labels = mode === 'percentage' ? 'Percentage:' : 'Vote Count:';
+            document.getElementById('bnpLabel').textContent = labels;
+            document.getElementById('jamaatLabel').textContent = labels;
+            document.getElementById('ncpLabel').textContent = labels;
+            document.getElementById('islamicLabel').textContent = labels;
+            
+            // Update input constraints
+            const inputs = ['bnpInput', 'jamaatInput', 'ncpInput', 'islamicInput'];
+            inputs.forEach(id => {
+                const input = document.getElementById(id);
+                if (mode === 'percentage') {
+                    input.max = '100';
+                    input.step = '0.1';
+                } else {
+                    input.removeAttribute('max');
+                    input.step = '1';
+                }
+            });
+            
+            // Reload current constituency data
+            if (selectedConstituency) {
+                loadConstituencyInputData(selectedConstituency);
+                updateConstituencyData();
+            }
+        }
+
+        // Update national summary
+        function updateNationalSummary() {
+            let totalSeats = { 'BNP': 0, 'Jamaat': 0, 'NCP': 0, 'Islamic': 0 };
+            let totalVotes = { 'BNP': 0, 'Jamaat': 0, 'NCP': 0, 'Islamic': 0 };
+            
+            Object.keys(constituencyData).forEach(constituencyId => {
+                const data = constituencyData[constituencyId];
+                
+                if (data && data.completed) {
+                    // Winner takes seat
+                    const winningParty = getWinningParty(data);
+                    totalSeats[winningParty]++;
+                    
+                    // Add vote totals
+                    totalVotes.BNP += data.bnpVotes || 0;
+                    totalVotes.Jamaat += data.jamaatVotes || 0;
+                    totalVotes.NCP += data.ncpVotes || 0;
+                    totalVotes.Islamic += data.islamicVotes || 0;
+                }
+            });
+            
+            const grandTotalSeats = Object.values(totalSeats).reduce((a, b) => a + b, 0);
+            const grandTotalVotes = Object.values(totalVotes).reduce((a, b) => a + b, 0);
+            
+            // Update seats
+            document.getElementById('totalSeatsBNP').textContent = totalSeats.BNP;
+            document.getElementById('totalSeatsJamaat').textContent = totalSeats.Jamaat;
+            document.getElementById('totalSeatsNCP').textContent = totalSeats.NCP;
+            document.getElementById('totalSeatsIslamic').textContent = totalSeats.Islamic;
+            document.getElementById('grandTotalSeats').innerHTML = `<strong>${grandTotalSeats}</strong>`;
+            
+            // Update votes
+            document.getElementById('totalVotesBNP').textContent = totalVotes.BNP.toLocaleString();
+            document.getElementById('totalVotesJamaat').textContent = totalVotes.Jamaat.toLocaleString();
+            document.getElementById('totalVotesNCP').textContent = totalVotes.NCP.toLocaleString();
+            document.getElementById('totalVotesIslamic').textContent = totalVotes.Islamic.toLocaleString();
+            document.getElementById('grandTotalVotes').innerHTML = `<strong>${grandTotalVotes.toLocaleString()}</strong>`;
+            
+            // Update percentages
+            const bnpPercent = grandTotalVotes > 0 ? ((totalVotes.BNP / grandTotalVotes) * 100).toFixed(1) : 0;
+            const jamaatPercent = grandTotalVotes > 0 ? ((totalVotes.Jamaat / grandTotalVotes) * 100).toFixed(1) : 0;
+            const ncpPercent = grandTotalVotes > 0 ? ((totalVotes.NCP / grandTotalVotes) * 100).toFixed(1) : 0;
+            const islamicPercent = grandTotalVotes > 0 ? ((totalVotes.Islamic / grandTotalVotes) * 100).toFixed(1) : 0;
+            
+            document.getElementById('totalPercentBNP').textContent = `${bnpPercent}%`;
+            document.getElementById('totalPercentJamaat').textContent = `${jamaatPercent}%`;
+            document.getElementById('totalPercentNCP').textContent = `${ncpPercent}%`;
+            document.getElementById('totalPercentIslamic').textContent = `${islamicPercent}%`;
+        }
+
+        // Update progress indicator
+        function updateProgressIndicator() {
+            if (!bangladeshData) return;
+            
+            const totalConstituencies = bangladeshData.features.filter(f => f.properties.type === 'constituency').length;
+            const completedConstituencies = Object.values(constituencyData).filter(data => data.completed).length;
+            
+            document.getElementById('completedConstituencies').textContent = completedConstituencies;
+            document.getElementById('totalConstituencies').textContent = totalConstituencies;
+        }
+
+        // Update UI indicators
+        function updateLevelIndicator() {
+            const levelNames = {
+                'division': 'Divisions',
+                'district': 'Districts', 
+                'constituency': 'Constituencies'
+            };
+            
+            document.getElementById('levelIndicator').textContent = `Viewing: ${levelNames[currentLevel]}`;
+            document.getElementById('backBtn').disabled = navigationStack.length === 0;
+        }
+
+        function updateBreadcrumb() {
+            let breadcrumbText = 'Bangladesh';
+            
+            if (currentParent) {
+                const parent = bangladeshData.features.find(f => f.properties.id === currentParent);
+                if (parent) {
+                    breadcrumbText += ` → ${parent.properties.name}`;
+                    
+                    // If viewing constituencies, also show division
+                    if (parent.properties.type === 'district') {
+                        const grandParent = bangladeshData.features.find(f => f.properties.id === parent.properties.parent);
+                        if (grandParent) {
+                            breadcrumbText = `Bangladesh → ${grandParent.properties.name} → ${parent.properties.name}`;
+                        }
+                    }
+                }
+            }
+            
+            if (selectedConstituency) {
+                const constituency = bangladeshData.features.find(f => f.properties.id === selectedConstituency);
+                if (constituency) {
+                    breadcrumbText += ` → ${constituency.properties.name}`;
+                }
+            }
+            
+            document.getElementById('breadcrumb').innerHTML = `<strong>Current Path:</strong> ${breadcrumbText}`;
+        }
+
+        function fitMapToFeatures(features) {
+            if (features.length > 0) {
+                const group = new L.featureGroup(Object.values(polygonLayers).map(info => info.layer));
+                map.fitBounds(group.getBounds(), { padding: [20, 20] });
+            }
+        }
+
+        // Download functions
+        function downloadMap() {
+            const mapElement = document.getElementById('map');
+            
+            html2canvas(mapElement, {
+                useCORS: true,
+                scale: 2,
+                backgroundColor: '#ffffff'
+            }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = `electoral_prediction_map_${new Date().getTime()}.png`;
+                link.href = canvas.toDataURL();
+                link.click();
+            }).catch(err => {
+                alert('Error generating map image. Please try again.');
+                console.error('Map download error:', err);
+            });
+        }
+
+        function downloadCSV() {
+            let csvContent = "data:text/csv;charset=utf-8,";
+            
+            // Headers
+            csvContent += "Constituency,Division,District,Total_Voters,BNP_Votes,BNP_Percent,Jamaat_Votes,Jamaat_Percent,NCP_Votes,NCP_Percent,Islamic_Votes,Islamic_Percent,Winner\n";
+            
+            // Data rows
+            Object.keys(constituencyData).forEach(constituencyId => {
+                const data = constituencyData[constituencyId];
+                const constituency = bangladeshData.features.find(f => f.properties.id === constituencyId);
+                
+                if (data && constituency && data.completed) {
+                    const district = bangladeshData.features.find(f => f.properties.id === constituency.properties.parent);
+                    const division = district ? bangladeshData.features.find(f => f.properties.id === district.properties.parent) : null;
+                    
+                    const winner = getWinningParty(data);
+                    
+                    csvContent += `"${constituency.properties.name}","${division ? division.properties.name : ''}","${district ? district.properties.name : ''}",${constituency.properties.total_voters},${data.bnpVotes || 0},${data.bnpPercent || 0},${data.jamaatVotes || 0},${data.jamaatPercent || 0},${data.ncpVotes || 0},${data.ncpPercent || 0},${data.islamicVotes || 0},${data.islamicPercent || 0},"${winner}"\n`;
+                }
+            });
+            
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement('a');
+            link.setAttribute('href', encodedUri);
+            link.setAttribute('download', `electoral_predictions_${new Date().getTime()}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // Reset all data
+        function resetAllData() {
+            constituencyData = {};
+            selectedConstituency = null;
+            document.getElementById('constituencyInputSection').style.display = 'none';
+            document.getElementById('noSelection').style.display = 'block';
+            
+            // Reset all inputs
+            ['bnpInput', 'jamaatInput', 'ncpInput', 'islamicInput'].forEach(id => {
+                document.getElementById(id).value = '';
+            });
+            
+            updateNationalSummary();
+            updateProgressIndicator();
+            
+            // Update map colors
+            Object.values(polygonLayers).forEach(info => {
+                info.layer.setStyle(getPolygonStyle(info.feature));
+            });
+        }
+
+        // Show error message
+        function showError(message) {
+            document.getElementById('loadingOverlay').style.display = 'none';
+            const container = document.querySelector('.container');
+            container.innerHTML = `
+                <div class="error-message">
+                    <h3>❌ Error Loading Data</h3>
+                    <p>${message}</p>
+                    <p>Please make sure the <strong>const.geojson</strong> file is in the same directory as this HTML file.</p>
+                    <button onclick="location.reload()" style="margin-top: 15px; padding: 10px 20px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer;">🔄 Retry</button>
+                </div>
+            `;
+        }
+
+        // Initialize the application
+        async function init() {
+            try {
+                // Initialize map first
+                initMap();
+                
+                // Load GeoJSON data
+                bangladeshData = await loadGeoJSONData();
+                
+                // Hide loading overlay
+                document.getElementById('loadingOverlay').style.display = 'none';
+                
+                // Load initial level
+                loadLevel('division', null);
+                
+                // Update UI
+                updateNationalSummary();
+                updateProgressIndicator();
+                
+            } catch (error) {
+                console.error('Initialization error:', error);
+                showError('Failed to load const.geojson file. Please check that the file exists and is properly formatted.');
+            }
+        }
+
+        // Start the application when page loads
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
